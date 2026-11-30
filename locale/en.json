@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Task completion notifier",
+    "description": "Delivers system notifications and speech through the DSH browser after successful turns and while waiting for choices or approvals. Alert types, text, rate, and volume are configurable."
+  }
+}

@@ -1,8 +1,8 @@
 {
   "name": "@local/task-complete-notifier",
-  "version": "2.4.2",
+  "version": "2.4.3",
   "private": true,
-  "description": "Browser-delivered system notifications and voice announcements for completed turns and pending user interactions",
+  "description": "大肥鱼语音与系统通知，提醒任务完成或等待你操作。 Voice and system notifications when a DeepSeek Harness task finishes or needs your input.",
   "type": "module",
   "exports": {
     ".": "./index.js",
@@ -16,7 +16,8 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
-    "README.md"
+    "README.md",
+    "docs/preview.webp"
   ],
   "engines": {
     "node": ">=18"

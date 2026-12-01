@@ -1,6 +1,6 @@
 {
   "name": "@local/task-complete-notifier",
-  "version": "2.4.3",
+  "version": "2.4.4",
   "private": true,
   "description": "大肥鱼语音与系统通知，提醒任务完成或等待你操作。 Voice and system notifications when a DeepSeek Harness task finishes or needs your input.",
   "type": "module",

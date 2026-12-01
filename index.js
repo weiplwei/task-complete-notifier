@@ -14,6 +14,8 @@ export const Config = z.object({
   includeSubagents: z.boolean().default(false).volatile(),
   interactionAlerts: z.boolean().default(true).volatile(),
   interactionText: z.string().default('任务需要你的选择或确认，请回来处理').volatile(),
+  announcementsEnabled: z.boolean().default(true).volatile(),
+  sessionScope: z.string().default('all').volatile(),
 })
 
 const MAX_TEXT_LENGTH = 200
@@ -67,6 +69,22 @@ export function apply(ctx, rawConfig = {}) {
   const lastAnnouncedTurn = new WeakMap()
   const recentInteractions = new Map()
 
+  // Floating-button scope tracking: remember the session the user engaged with
+  // most recently (any non-completion activity marks it current). The key is a
+  // WeakMap-stable id so session objects can be compared without holding them.
+  const sessionKeys = new WeakMap()
+  let currentSessionKey = ''
+  let sessionCounter = 0
+  function sessionKey(session) {
+    if (!session) return ''
+    let key = sessionKeys.get(session)
+    if (!key) {
+      key = `s${++sessionCounter}`
+      sessionKeys.set(session, key)
+    }
+    return key
+  }
+
   ctx.effect(() => {
     const disposeRoute = ctx.webServer.register({
       kind: 'exact',
@@ -112,6 +130,8 @@ export function apply(ctx, rawConfig = {}) {
 
   /** Push a small, non-sensitive reminder to the connected DSH browser UI. */
   function announce(notificationText, speechText, requireInteraction = false) {
+    // The floating button's master switch mutes everything without losing settings.
+    if (option(config, 'announcementsEnabled', true) === false) return false
     const systemNotification = option(config, 'systemNotification', true) !== false
     const voiceAnnouncement = option(config, 'voiceAnnouncement', true) !== false
     if (!systemNotification && !voiceAnnouncement) return false
@@ -140,7 +160,12 @@ export function apply(ctx, rawConfig = {}) {
   }
 
   ctx.on('session/event', (session, event) => {
-    if (event?.type !== 'turn/end' || event.data?.reason?.kind !== 'completed') return
+    // Any non-completion activity marks that session as the user's current one.
+    if (event?.type !== 'turn/end') {
+      currentSessionKey = sessionKey(session)
+      return
+    }
+    if (event.data?.reason?.kind !== 'completed') return
     const includeSubagents = option(config, 'includeSubagents', false) === true
     if (!includeSubagents && session?.header?.origin === 'subagent') return
 
@@ -148,10 +173,22 @@ export function apply(ctx, rawConfig = {}) {
     if (lastAnnouncedTurn.get(session) === turn) return
     lastAnnouncedTurn.set(session, turn)
 
+    // 仅当前任务: only the most recently active session announces completions.
+    if (option(config, 'sessionScope', 'all') === 'current' && currentSessionKey) {
+      if (sessionKey(session) !== currentSessionKey) return
+    }
+
     // Resolve at event time so ConfigForm edits take effect without a remount.
     const notificationText = text(option(config, 'notificationText', '任务已完成'), '任务已完成')
     const speechText = text(option(config, 'speechText', '任务已完成'), '任务已完成')
     announce(notificationText, speechText)
+  }, { global: true })
+
+  // Running root sessions are also "current" candidates (subagents never count).
+  ctx.on('agent/status', ({ agent, status } = {}) => {
+    if (status !== 'running' || !agent?.session) return
+    if (agent.session.header?.origin === 'subagent') return
+    currentSessionKey = sessionKey(agent.session)
   }, { global: true })
 
   function forwardInteraction(request, next) {
@@ -162,6 +199,8 @@ export function apply(ctx, rawConfig = {}) {
           if (now - announcedAt > INTERACTION_DEDUPE_MS) recentInteractions.delete(key)
         }
         const agentId = request?.agent?.id ?? 'unknown'
+        // A pending interaction always means the user is engaged with that session.
+        currentSessionKey = sessionKey(request?.agent?.session) || currentSessionKey
         const callId = request?.callId ?? request?.wait?.callId
         const key = callId ? `${agentId}:${callId}` : `fallback:${agentId}`
         if (!recentInteractions.has(key)) {

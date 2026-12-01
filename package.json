@@ -1,6 +1,6 @@
 {
   "name": "@local/task-complete-notifier",
-  "version": "2.2.2",
+  "version": "2.4.2",
   "private": true,
   "description": "Browser-delivered system notifications and voice announcements for completed turns and pending user interactions",
   "type": "module",
@@ -31,7 +31,9 @@
     "client": {
       "platform": "web",
       "immediately": true,
-      "inject": ["@deepseek-ai/dsh-client-ui-plugin-manager"]
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
     }
   }
 }

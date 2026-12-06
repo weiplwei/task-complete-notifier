@@ -1,6 +1,6 @@
 # 任务完成提醒
 
-DeepSeek Harness 的大肥鱼语音提醒与系统通知。主会话正常完成、等待你选择或确认权限时，都会收到提醒。
+DeepSeek Harness 的大肥鱼语音提醒与系统通知。主会话正常完成、任务失败、等待你选择或确认权限时，都会收到提醒。
 
 ![浅色主题下的气鼓鼓关闭按钮与深色主题下的大喇叭开启按钮](https://raw.githubusercontent.com/weiplwei/task-complete-notifier/main/docs/preview.webp)
 
@@ -11,3 +11,18 @@ DeepSeek Harness 的大肥鱼语音提醒与系统通知。主会话正常完成
 - **拖动按钮的文字区域**可换位置。按钮和播报范围面板会跟随 DSH 的深浅主题。
 
 在 **插件 → 任务完成提醒 → 配置** 里，可以分别开关语音和系统通知，并调整提示文字、音量和语速。使用 Web 版时，需要允许浏览器显示系统通知。
+
+## 提醒类型
+
+- **完成播报**：任务正常结束时通知并播报「任务已完成」。
+- **失败播报**：任务出错或被截断（error / max-tokens）时，用专属语音播报「任务失败了，快回来看看」。失败播报不受「仅当前任务」范围限制——出问题必须立刻知道。可在配置里单独关闭。
+- **交互提醒**：等你选择选项或确认权限时提醒，会持续显示直到你处理。
+
+## 开发
+
+```bash
+node build-client.mjs   # 用 assets 下的音频/图片生成 client.js（data URI 内联）
+node test-failure.mjs   # 端到端回归：error/completed/replay 三种 turn 的 SSE 包断言
+```
+
+改 `client.template.js` 后重新构建并重装插件即可（Client 部分刷新页面生效）。

@@ -14,10 +14,10 @@ export const Config = z.object({
   includeSubagents: z.boolean().default(false).volatile(),
   interactionAlerts: z.boolean().default(true).volatile(),
   interactionText: z.string().default('任务需要你的选择或确认，请回来处理').volatile(),
-  failureAlerts: z.boolean().default(true).volatile(),
-  failureText: z.string().default('任务失败了，快回来看看').volatile(),
   announcementsEnabled: z.boolean().default(true).volatile(),
   sessionScope: z.string().default('all').volatile(),
+  failureAlerts: z.boolean().default(true).volatile(),
+  failureText: z.string().default('任务失败了，快回来看看').volatile(),
 })
 
 const MAX_TEXT_LENGTH = 200
@@ -174,10 +174,17 @@ export function apply(ctx, rawConfig = {}) {
     if (!includeSubagents && session?.header?.origin === 'subagent') return
 
     const turn = event.data.turn
-    // Skip replays of this turn or anything older than the newest one we announced.
     const seenTurn = lastAnnouncedTurn.get(session)
     if (seenTurn !== undefined && seenTurn >= turn) return
     lastAnnouncedTurn.set(session, turn)
+
+    // Failure turns always announce, regardless of the session scope setting.
+    if (reasonKind !== 'completed') {
+      if (option(config, 'failureAlerts', true) === false) return
+      const failureText = text(option(config, 'failureText', '任务失败了，快回来看看'), '任务失败了，快回来看看')
+      announce(failureText, failureText, false, 'failure')
+      return
+    }
 
     // 仅当前任务: only the most recently active session announces completions.
     if (option(config, 'sessionScope', 'all') === 'current' && currentSessionKey) {
@@ -185,14 +192,6 @@ export function apply(ctx, rawConfig = {}) {
     }
 
     // Resolve at event time so ConfigForm edits take effect without a remount.
-    if (reasonKind !== 'completed') {
-      // 失败播报不受 sessionScope 限制：异常需要用户立即知道。
-      // (turn dedup already ran above — do NOT re-check here or the branch is dead.)
-      if (option(config, 'failureAlerts', true) === false) return
-      const failureText = text(option(config, 'failureText', '任务失败了，快回来看看'), '任务失败了，快回来看看')
-      announce(failureText, failureText, false, 'failure')
-      return
-    }
     const notificationText = text(option(config, 'notificationText', '任务已完成'), '任务已完成')
     const speechText = text(option(config, 'speechText', '任务已完成'), '任务已完成')
     announce(notificationText, speechText)
